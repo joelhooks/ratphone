@@ -1,0 +1,25 @@
+{
+  "name": "@ratphone/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "ratphone": "dist/ratphone.mjs"
+  },
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && oxlint src test --deny-warnings && bash ../../scripts/effect-check.sh",
+    "build": "node build.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@rat-stack/capability": "file:../../vendor/rat-stack/capability-214f8350.tgz",
+    "@ratphone/iphone": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0",
+    "esbuild": "0.28.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@ratphone/iphone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fake": "./src/fake.ts",
+    "./mcp-adapter": "./src/mcp-adapter.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit && oxlint src test --deny-warnings && bash ../../scripts/effect-check.sh",
+    "build": "true",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rat-stack/capability": "file:../../vendor/rat-stack/capability-214f8350.tgz",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "vitest": "5.1.2"
+  }
+}

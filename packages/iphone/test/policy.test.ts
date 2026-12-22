@@ -26,13 +26,11 @@ const callingSchemes = pick([
   "mailto",
 ])
 const storeHosts = pick(["apps.apple.com", "itunes.apple.com", "facetime.apple.com", "pay.apple.com"])
-const safeSteps = Arbitrary.all({ x: word, kind: pick(["home", "tap", "url", "app", "label", "type"]) }).pipe(
+const safeSteps = Arbitrary.all({ x: word, kind: pick(["home", "url", "app", "label", "type"]) }).pipe(
   Arbitrary.map(({ x, kind }): BatchStep => {
     switch (kind) {
       case "home":
         return { tool: "press_button", button: "home" }
-      case "tap":
-        return { tool: "tap", x: 10, y: 20 }
       case "url":
         return { tool: "open_url", url: `https://${x}.example/${x}` }
       case "app":
@@ -44,7 +42,10 @@ const safeSteps = Arbitrary.all({ x: word, kind: pick(["home", "tap", "url", "ap
     }
   }),
 )
-const gatedSteps = Arbitrary.all({ n: number, kind: pick(["url", "app", "submit", "label"]) }).pipe(
+const gatedSteps = Arbitrary.all({
+  n: number,
+  kind: pick(["url", "app", "submit", "label", "tap", "long_press", "swipe"]),
+}).pipe(
   Arbitrary.map(({ n, kind }): BatchStep => {
     switch (kind) {
       case "url":
@@ -53,6 +54,12 @@ const gatedSteps = Arbitrary.all({ n: number, kind: pick(["url", "app", "submit"
         return { tool: "launch_app", app: "Messages" }
       case "submit":
         return { tool: "type_text", text: n, submit: true }
+      case "tap":
+        return { tool: "tap", x: 10, y: 20 }
+      case "long_press":
+        return { tool: "long_press", x: 10, y: 20 }
+      case "swipe":
+        return { tool: "swipe", fromX: 10, fromY: 400, toX: 10, toY: 100 }
       default:
         return { tool: "tap_element", text: "Send" }
     }

@@ -27,6 +27,7 @@ import { actionResultOf, appsOf, daemonFix, devicesOf, elementsOf, failureOf, fi
 import {
   appVerdict,
   batchVerdict,
+  coordinatesVerdict,
   deviceVerdict,
   labelVerdict,
   permits,
@@ -226,9 +227,15 @@ export const waitFor = implement(
 export const tap = implement(
   tapContract,
   Effect.fn("Iphone.tap")(function* (input) {
-    return yield* guarded("tap", targets.point(input), allowAll, action("iphone_tap", daemonArgs(input)), {
-      touchesPhone: true,
-    })
+    return yield* guarded(
+      "tap",
+      targets.point(input),
+      fixed(coordinatesVerdict),
+      action("iphone_tap", daemonArgs(input)),
+      {
+        touchesPhone: true,
+      },
+    )
   }),
 )
 
@@ -251,7 +258,7 @@ export const longPress = implement(
     return yield* guarded(
       "long_press",
       targets.point(input),
-      allowAll,
+      fixed(coordinatesVerdict),
       action("iphone_long_press", daemonArgs(input)),
       {
         touchesPhone: true,
@@ -266,7 +273,7 @@ export const swipe = implement(
     return yield* guarded(
       "swipe",
       targets.swipe(input),
-      allowAll,
+      fixed(coordinatesVerdict),
       action("iphone_swipe", daemonArgs(input)),
       {
         touchesPhone: true,

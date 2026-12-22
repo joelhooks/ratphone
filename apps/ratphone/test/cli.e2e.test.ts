@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 const bundle = fileURLToPath(new URL("../dist/ratphone.mjs", import.meta.url))
 const fake = fileURLToPath(new URL("./fixtures/fake-iphone-control.mjs", import.meta.url))
 
-const workspace = () => {
+const workspace = (allow: Record<string, unknown> = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "ratphone-e2e-"))
   chmodSync(fake, 0o755)
   const config = join(dir, "config.json")
@@ -18,7 +18,7 @@ const workspace = () => {
     JSON.stringify({
       transport: { kind: "local", command: fake },
       device: "00000000-0000AAAA0000BBBB",
-      allow: { urls: ["sms:+15555550100"] },
+      allow: { urls: ["sms:+15555550100"], ...allow },
       receipts: join(dir, "receipts.jsonl"),
     }),
   )
@@ -92,7 +92,9 @@ describe("ratphone bundle", () => {
         name: "tap",
         arguments: { x: 10, y: 20, after: "screenshot" },
       })
-      expect(tap.result.content.map((c: { type: string }) => c.type)).toEqual(["text", "image"])
+      expect(tap.result.isError).toBe(true)
+      expect(tap.result.content[0].text).toContain("PolicyRefused")
+      expect(readFileSync(ws.log, "utf8").split("\n")).not.toContain("iphone_tap")
       const gated = await mcp.request("tools/call", {
         name: "launch_app",
         arguments: { app: "com.apple.MobileSMS" },
@@ -100,6 +102,21 @@ describe("ratphone bundle", () => {
       expect(gated.result.isError).toBe(true)
       expect(gated.result.content[0].text).toContain("PolicyRefused")
       expect(readFileSync(ws.log, "utf8")).not.toContain("iphone_launch_app")
+    } finally {
+      mcp.close()
+    }
+  })
+
+  it("runs a raw tap over MCP once the config allows coordinates, with its screenshot as image content", async () => {
+    const ws = workspace({ coordinates: true })
+    const mcp = session(ws)
+    try {
+      await mcp.open()
+      const tap = await mcp.request("tools/call", {
+        name: "tap",
+        arguments: { x: 10, y: 20, after: "screenshot" },
+      })
+      expect(tap.result.content.map((c: { type: string }) => c.type)).toEqual(["text", "image"])
     } finally {
       mcp.close()
     }

@@ -29,7 +29,8 @@ Every action is one contract (`packages/iphone/src/contracts.ts`) with Effect Sc
 | `status`, `doctor`                            | Phone and daemon state; per-layer health with fixes     | —                                                                                                                                                   |
 | `screenshot`                                  | JPEG of the screen or a region; pixels equal tap points | —                                                                                                                                                   |
 | `list_elements`, `wait_for`, `scroll_collect` | Read on-screen text                                     | —                                                                                                                                                   |
-| `tap`, `long_press`, `swipe`, `press_button`  | Touches and hardware buttons                            | —                                                                                                                                                   |
+| `tap`, `long_press`, `swipe`                  | Touches by screen position                              | Always, unless `allow.coordinates` is true                                                                                                          |
+| `press_button`                                | Hardware buttons                                        | —                                                                                                                                                   |
 | `tap_element`                                 | Tap by text                                             | Labels that reach Send, Call, Buy, Pay, Subscribe, Sign Out, Erase, and the protected apps                                                          |
 | `type_text`                                   | Type into the focused field                             | `submit: true` (Return can send)                                                                                                                    |
 | `launch_app`, `terminate_app`, `list_apps`    | Apps                                                    | Launching Phone, Messages, FaceTime, Mail, Contacts, App Store, Wallet                                                                              |
@@ -59,14 +60,14 @@ The config is a file, never flags or baked-in values: `~/.config/ratphone/config
     "command": "/opt/homebrew/bin/iphone-control"
   },
   "device": "00000000-0000AAAA0000BBBB",
-  "allow": { "urls": [], "apps": [], "labels": [], "devices": [], "submit": false },
+  "allow": { "urls": [], "apps": [], "labels": [], "devices": [], "submit": false, "coordinates": false },
   "receipts": "~/.local/state/ratphone/receipts.jsonl"
 }
 ```
 
 - `transport.kind` is `local` (spawn `iphone-control mcp` here) or `ssh` (run it on `host` with `BatchMode=yes`).
 - `device` pins the phone. Every touching action first checks the daemon controls this UDID and fails with `WrongDevice` otherwise.
-- `allow` lists exact targets the gate lets through without asking. A URL entry ending in `*` is a prefix.
+- `allow` lists exact targets the gate lets through without asking. A URL entry ending in `*` is a prefix. `submit` and `coordinates` are switches: `coordinates: true` lets `tap`, `long_press` and `swipe` run by screen position without approval. Leave it off for a phone nobody is watching.
 
 ## The gate
 
@@ -74,11 +75,11 @@ Gated actions are refused unless the exact target is in `allow`. Over MCP and co
 
 What the gate cannot catch, by design:
 
-- **Coordinates.** `tap`, `long_press` and `swipe` carry no meaning. A tap on the pixel of a Send button sends. The gate does not pretend to know what is under a point.
+- **Coordinates, once allowed.** `tap`, `long_press` and `swipe` are refused unless `allow.coordinates` is true, because a point carries no meaning: a tap on the pixel of a Send button sends. Once the switch is on, the gate does not know what is under a point. Use `tap_element` with an exact label, and `scroll_collect` or `tap_element` with `scroll` to look past the screen.
 - **Paths through allowed apps.** Settings, Safari, Notes and third-party apps can reach sharing sheets, accounts and purchases by ordinary taps. Opening Settings is allowed; tapping through it to sign out by coordinates is not detected.
 - **Label tripwires are lists.** `tap_element` checks the requested text against a short list of risky labels and protected app names. Another wording, another language, or an icon without text passes.
 - **https links that open apps.** Universal links (for example a messaging app's `https://` share link) open apps without a custom scheme. Only the App Store, FaceTime and Apple Pay hosts are gated.
-- **Return without `submit`.** Typing a newline character, or tapping the keyboard's send key by coordinates, is not `submit`.
+- **Return without `submit`.** Typing a newline character is not `submit`.
 - **The host.** Anyone with a shell on a host whose ssh key reaches the phone host can run `iphone-control` directly. The gate is a guard against agent mistakes, not a security boundary.
 
 ## Receipts

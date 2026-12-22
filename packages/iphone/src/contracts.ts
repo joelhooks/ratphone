@@ -74,7 +74,8 @@ export const waitForContract = defineContract("wait_for", {
 })
 
 export const tapContract = defineContract("tap", {
-  description: "Tap a screen point. Prefer tap_element for anything with text.",
+  description:
+    "Tap a screen point. Needs approval unless the config allows coordinates; use tap_element for anything with text.",
   input: TapInput,
   output: ActionResult,
   failure,
@@ -91,7 +92,8 @@ export const tapElementContract = defineContract("tap_element", {
 })
 
 export const longPressContract = defineContract("long_press", {
-  description: "Hold one finger on a point, for context menus and quick actions.",
+  description:
+    "Hold one finger on a point, for context menus and quick actions. Needs approval unless the config allows coordinates.",
   input: LongPressInput,
   output: ActionResult,
   failure,
@@ -100,7 +102,7 @@ export const longPressContract = defineContract("long_press", {
 
 export const swipeContract = defineContract("swipe", {
   description:
-    "Swipe from one point to another. Swipe up (large fromY to small toY) to scroll down. Swipe down from the home screen for search.",
+    "Swipe from one point to another. Needs approval unless the config allows coordinates; use scroll_collect, or tap_element with scroll, to look past the screen.",
   input: SwipeInput,
   output: ActionResult,
   failure,

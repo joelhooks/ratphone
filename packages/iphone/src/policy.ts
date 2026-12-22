@@ -12,6 +12,11 @@ export const Allowlist = Schema.Struct({
   labels: Schema.optionalKey(Schema.Array(Schema.String)),
   devices: Schema.optionalKey(Schema.Array(Schema.String)),
   submit: Schema.optionalKey(Schema.Boolean),
+  coordinates: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: "Let tap, long_press and swipe run by screen position without approval",
+    }),
+  ),
 })
 export type Allowlist = typeof Allowlist.Type
 
@@ -159,12 +164,19 @@ export const labelVerdict = (text: string, match: "auto" | "exact" | "contains" 
 export const submitVerdict = (submit: boolean | undefined): Verdict =>
   submit === true ? gate("submit", "submit", "Return can send a message or a form.") : allow
 
+export const coordinatesVerdict: Verdict = gate(
+  "coordinates",
+  "coordinates",
+  "A tap, long press or swipe by screen position presses whatever is under the point, including Send, Buy or Sign Out.",
+)
+
 export const deviceVerdict = (device: string): Verdict =>
   gate("devices", device, "Switching devices changes which phone every caller controls.")
 
 export const permits = (verdict: Verdict, list: Allowlist): boolean => {
   if (verdict.kind === "allow") return true
   if (verdict.list === "submit") return list.submit === true
+  if (verdict.list === "coordinates") return list.coordinates === true
   const value = verdict.value.trim()
   return (list[verdict.list] ?? []).some((entry) => {
     if (verdict.list !== "urls") return lower(entry) === lower(value)
@@ -182,6 +194,10 @@ export const stepVerdict = (step: BatchStep): Verdict => {
       return labelVerdict(step.text, step.match)
     case "type_text":
       return submitVerdict(step.submit)
+    case "tap":
+    case "long_press":
+    case "swipe":
+      return coordinatesVerdict
     default:
       return allow
   }
@@ -205,7 +221,9 @@ export const refuse = (request: ApprovalRequest) =>
     fix:
       request.list === "submit"
         ? "Type without submit and press Return yourself, or set `allow.submit` in the ratphone config."
-        : `Ask the phone's owner to add the exact target to \`allow.${request.list}\` in the ratphone config, or approve it once with the CLI from an interactive terminal.`,
+        : request.list === "coordinates"
+          ? "Use `tap_element` with an exact label, or `scroll_collect` to scroll; set `allow.coordinates` in the ratphone config only for a phone you watch."
+          : `Ask the phone's owner to add the exact target to \`allow.${request.list}\` in the ratphone config, or approve it once with the CLI from an interactive terminal.`,
   })
 
 export interface PhoneApprovalService {

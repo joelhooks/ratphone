@@ -4,11 +4,14 @@ import * as Arbitrary from "effect/Arbitrary"
 import { FakePhone, fakeLayer, fakeUdid } from "../src/fake.ts"
 import {
   launchApp,
+  longPress,
   openUrl,
   PhoneSettings,
   pressButton,
   Receipts,
   status,
+  swipe,
+  tap,
   tapElement,
   typeText,
   type Allowlist,
@@ -36,6 +39,12 @@ type Command =
   | { readonly kind: "status" }
   | { readonly kind: "alert"; readonly text: string }
   | { readonly kind: "dismiss" }
+  | {
+      readonly kind: "rawTouch"
+      readonly touch: "tap" | "long_press" | "swipe"
+      readonly x: number
+      readonly y: number
+    }
 
 const command: Arbitrary.Arbitrary<Command> = Arbitrary.all({
   kind: pick([
@@ -50,7 +59,10 @@ const command: Arbitrary.Arbitrary<Command> = Arbitrary.all({
     "status",
     "alert",
     "dismiss",
+    "rawTouch",
   ]),
+  touch: pick(["tap", "long_press", "swipe"]),
+  x: pick(["0", "40", "120", "300"]),
   label: pick(["Clock", "Notes", "Calendar", "Weather"]),
   protectedLabel: pick(["Messages", "Phone", "FaceTime", "App Store", "Wallet"]),
   protectedApp: pick(["com.apple.MobileSMS", "Phone", "facetime", "com.apple.AppStore", "Wallet"]),
@@ -77,6 +89,8 @@ const command: Arbitrary.Arbitrary<Command> = Arbitrary.all({
         return { kind: "type", text: g.text, submit: g.submit === "yes" }
       case "alert":
         return { kind: "alert", text: `${g.w} Would Like to Send You Notifications` }
+      case "rawTouch":
+        return { kind: "rawTouch", touch: g.touch, x: Number(g.x), y: Number(g.x) + 100 }
       default:
         return { kind: g.kind }
     }
@@ -114,6 +128,7 @@ const expect_ = (model: Model, cmd: Command): Model => {
     case "tapProtected":
     case "launchProtected":
     case "openGated":
+    case "rawTouch":
       return touch(model, "refused")
     case "status":
       return { ...model, phoneCalls: model.phoneCalls + 1, receipts: [...model.receipts, "ok"] }
@@ -151,6 +166,15 @@ const run = (cmd: Command) =>
         return yield* phone.set({ alert: cmd.text })
       case "dismiss":
         return yield* phone.set({ alert: undefined })
+      case "rawTouch": {
+        const point = { x: cmd.x, y: cmd.y }
+        const raw = {
+          tap: () => tap.handler(point),
+          long_press: () => longPress.handler(point),
+          swipe: () => swipe.handler({ fromX: cmd.x, fromY: cmd.y, toX: cmd.x, toY: cmd.x }),
+        }[cmd.touch]
+        return yield* raw().pipe(Effect.exit, Effect.asVoid)
+      }
     }
   })
 
@@ -200,6 +224,23 @@ describe("phone capabilities against the fake daemon", () => {
         }).pipe(Effect.provide(harness(receipts, {}, `${other}-0000`)))
         expect(Exit.isFailure(exit) && JSON.stringify(exit.cause).includes("WrongDevice")).toBe(true)
         expect(calls.map((c) => c.tool)).toEqual(["iphone_list_devices"])
+      }),
+  )
+
+  it.effect(
+    "a raw tap runs only when the config allows coordinates, and its refusal names the exact-label path",
+    () =>
+      Effect.gen(function* () {
+        const receipts = yield* Ref.make<readonly Receipt[]>([])
+        const refused = yield* tap
+          .handler({ x: 120, y: 240 })
+          .pipe(Effect.provide(harness(receipts)), Effect.flip)
+        expect(refused._tag).toBe("PolicyRefused")
+        expect(refused._tag === "PolicyRefused" && refused.fix).toContain("tap_element")
+        const allowed = yield* tap
+          .handler({ x: 120, y: 240 })
+          .pipe(Effect.provide(harness(receipts, { coordinates: true })))
+        expect(allowed.text).toContain("Done iphone_tap")
       }),
   )
 
